@@ -24,8 +24,22 @@ const cartOverlay = document.querySelector('#cartOverlay');
 const toast = document.querySelector('#toast');
 let activeCategory = 'All';
 let searchQuery = '';
+let activeWishlist = false;
+const wishlistStorageKey = 'minimart-wishlist';
+let wishlist = readWishlist();
 let cart = readCart();
 let toastTimer;
+
+function readWishlist() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(wishlistStorageKey) || '[]');
+    return new Set(saved.filter(id => products.some(product => product.id === id)));
+  } catch { return new Set(); }
+}
+
+function saveWishlist() {
+  try { localStorage.setItem(wishlistStorageKey, JSON.stringify([...wishlist])); } catch { /* Saved items still work until this page closes. */ }
+}
 
 function readCart() {
   try {
@@ -41,17 +55,24 @@ function saveCart() {
 function renderProducts() {
   const matching = products.filter(product => {
     const matchesCategory = activeCategory === 'All' || product.category === activeCategory;
-    const matchesSearch = `${product.name} ${product.category} ${product.badge}`.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesCategory && matchesSearch;
+    const matchesSearch = (product.name + ' ' + product.category + ' ' + product.badge + ' ' + product.searchTerm).toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesWishlist = !activeWishlist || wishlist.has(product.id);
+    return matchesCategory && matchesSearch && matchesWishlist;
   });
-  document.querySelector('#resultsLabel').textContent = searchQuery ? `${matching.length} little ${matching.length === 1 ? 'find' : 'finds'} to love.` : activeCategory === 'All' ? 'A few good things we think youâ€™ll love.' : `Good finds, picked from ${activeCategory.toLowerCase()}.`;
-  grid.innerHTML = matching.length ? matching.map(product => `
-    <article class="product-card">
-      <div class="product-image-wrap"><img class="product-image" src="${product.image}" data-fallback="${product.fallback}" alt="${product.alt}" loading="lazy"><span class="product-badge ${product.badgeStyle === 'favorite' ? 'badge-favorite' : ''}">${product.badge}</span><button class="quick-add" data-add="${product.id}" aria-label="Add ${product.name} to bag">+</button></div>
-      <div class="product-info"><div class="product-copy"><div class="product-category">${product.category}</div><h3 class="product-name">${product.name}</h3><div class="product-rating">â˜…â˜…â˜…â˜…â˜… <span>${product.rating} (${product.reviews})</span></div><button class="product-compare" data-compare="${product.id}">Compare prices <span aria-hidden="true">&rarr;</span></button></div><div class="product-price">${money(product.price)}${product.oldPrice ? ` <span class="product-old-price">${money(product.oldPrice)}</span>` : ''}</div></div>
-    </article>`).join('') : `<div class="no-results"><span>âœ³</span><h3>No little finds just yet.</h3><p>Try a different search or take a peek at everything.</p><button class="primary-button" id="resetFilters">See everything <span>â†—</span></button></div>`;
+  const sortMode = document.querySelector('#sortProducts')?.value || 'recommended';
+  if (sortMode === 'price-low') matching.sort((a, b) => a.price - b.price);
+  if (sortMode === 'price-high') matching.sort((a, b) => b.price - a.price);
+  if (sortMode === 'name') matching.sort((a, b) => a.name.localeCompare(b.name));
+  const resultLabel = searchQuery ? matching.length + (matching.length === 1 ? ' product found.' : ' products found.') : activeWishlist ? matching.length + ' saved ' + (matching.length === 1 ? 'find.' : 'finds.') : activeCategory === 'All' ? 'Pick something good for your everyday.' : 'Browsing ' + activeCategory.toLowerCase() + ' finds.';
+  document.querySelector('#resultsLabel').textContent = resultLabel;
+  document.querySelector('#savedCount').textContent = wishlist.size;
+  document.querySelector('#savedButton').classList.toggle('is-active', activeWishlist);
+  grid.innerHTML = matching.length ? matching.map(product => {
+    const saved = wishlist.has(product.id);
+    const oldPrice = product.oldPrice ? '<span class="product-old-price">' + money(product.oldPrice) + '</span>' : '';
+    return '<article class="product-card"><div class="product-image-wrap"><img class="product-image" src="' + product.image + '" data-fallback="' + product.fallback + '" alt="' + product.alt + '" loading="lazy"><span class="product-badge ' + (product.badgeStyle === 'favorite' ? 'badge-favorite' : '') + '">' + product.badge + '</span><button class="wishlist-toggle ' + (saved ? 'is-saved' : '') + '" data-wishlist="' + product.id + '" aria-label="' + (saved ? 'Remove ' : 'Save ') + product.name + '" aria-pressed="' + saved + '">&#9825;</button></div><div class="product-info"><div class="product-category">' + product.category + '</div><h3 class="product-name">' + product.name + '</h3><div class="product-rating"><span aria-hidden="true">&#9733;</span> ' + product.rating + ' <span class="rating-count">(' + product.reviews + ')</span></div><div class="product-price">' + money(product.price) + oldPrice + '</div><button class="product-compare" data-compare="' + product.id + '">Compare prices <span aria-hidden="true">&rarr;</span></button><button class="card-add" data-add="' + product.id + '">Add to cart <span aria-hidden="true">+</span></button></div></article>';
+  }).join('') : '<div class="no-results"><span>&#10022;</span><h3>Nothing here just yet.</h3><p>Try another search or browse all our finds.</p><button class="primary-button" id="resetFilters">Show all products <span>&rarr;</span></button></div>';
 }
-
 function renderCart() {
   const count = Object.values(cart).reduce((sum, qty) => sum + qty, 0);
   const total = Object.entries(cart).reduce((sum, [id, qty]) => sum + products.find(p => p.id === id).price * qty, 0);
@@ -102,6 +123,12 @@ function setDrawer(open) {
 }
 
 document.addEventListener('click', event => {
+  const wishlistButton = event.target.closest('[data-wishlist]');
+  if (wishlistButton) {
+    const id = wishlistButton.dataset.wishlist;
+    if (wishlist.has(id)) wishlist.delete(id); else wishlist.add(id);
+    saveWishlist(); renderProducts();
+  }
   const compareButton = event.target.closest('[data-compare]');
   if (compareButton) openPriceCompare(compareButton.dataset.compare);
   const addButton = event.target.closest('[data-add]');
@@ -118,12 +145,23 @@ document.addEventListener('click', event => {
   const filter = event.target.closest('[data-category]');
   if (filter) {
     activeCategory = filter.dataset.category;
-    document.querySelectorAll('.filter-chip').forEach(button => button.classList.toggle('active', button === filter));
+    activeWishlist = false;
+    document.querySelectorAll('.filter-chip, .category-button').forEach(button => button.classList.toggle('active', button.dataset.category === activeCategory));
     renderProducts();
+    if (filter.classList.contains('category-button') || filter.classList.contains('side-shop')) document.querySelector('#products').scrollIntoView({ behavior: 'smooth' });
+  }
+  const slideCategory = event.target.closest('[data-slide-category]');
+  if (slideCategory) {
+    activeCategory = slideCategory.dataset.slideCategory;
+    activeWishlist = false;
+    document.querySelectorAll('.filter-chip, .category-button').forEach(button => button.classList.toggle('active', button.dataset.category === activeCategory));
+    renderProducts();
+    document.querySelector('#products').scrollIntoView({ behavior: 'smooth' });
   }
   if (event.target.closest('#resetFilters')) {
     activeCategory = 'All'; searchQuery = '';
-    document.querySelectorAll('.filter-chip').forEach(button => button.classList.toggle('active', button.dataset.category === 'All'));
+    activeWishlist = false;
+    document.querySelectorAll('.filter-chip, .category-button').forEach(button => button.classList.toggle('active', button.dataset.category === 'All'));
     document.querySelector('#searchInput').value = '';
     renderProducts();
   }
@@ -136,19 +174,25 @@ document.querySelector('#continueShopping').addEventListener('click', () => setD
 document.addEventListener('keydown', event => { if (event.key === 'Escape') setDrawer(false); });
 
 const searchRow = document.querySelector('#searchRow');
-document.querySelector('#searchToggle').addEventListener('click', () => {
-  searchRow.hidden = !searchRow.hidden;
-  if (!searchRow.hidden) document.querySelector('#searchInput').focus();
-});
+searchRow.addEventListener('submit', event => { event.preventDefault(); document.querySelector('#products').scrollIntoView({ behavior: 'smooth' }); });
 document.querySelector('#searchInput').addEventListener('input', event => { searchQuery = event.target.value.trim(); renderProducts(); });
 document.querySelector('#clearSearch').addEventListener('click', () => {
   document.querySelector('#searchInput').value = ''; searchQuery = ''; renderProducts(); document.querySelector('#searchInput').focus();
 });
 document.querySelector('#viewAll').addEventListener('click', () => {
-  activeCategory = 'All'; searchQuery = '';
+  activeCategory = 'All'; searchQuery = ''; activeWishlist = false;
   document.querySelector('#searchInput').value = '';
-  document.querySelectorAll('.filter-chip').forEach(button => button.classList.toggle('active', button.dataset.category === 'All'));
+  document.querySelectorAll('.filter-chip, .category-button').forEach(button => button.classList.toggle('active', button.dataset.category === 'All'));
   renderProducts();
+});
+
+document.querySelector('#sortProducts').addEventListener('change', renderProducts);
+document.querySelector('#savedButton').addEventListener('click', () => {
+  activeWishlist = !activeWishlist;
+  if (activeWishlist) activeCategory = 'All';
+  document.querySelectorAll('.filter-chip, .category-button').forEach(button => button.classList.toggle('active', button.dataset.category === activeCategory));
+  renderProducts();
+  document.querySelector('#products').scrollIntoView({ behavior: 'smooth' });
 });
 
 const mobileMenu = document.querySelector('#mobileMenu');
@@ -161,6 +205,22 @@ mobileMenu.addEventListener('click', () => {
 mainNav.addEventListener('click', event => {
   if (event.target.closest('a')) { mainNav.classList.remove('mobile-open'); mobileMenu.setAttribute('aria-expanded', 'false'); }
 });
+
+let currentSlide = 0;
+function showPromoSlide(index) {
+  const slides = [...document.querySelectorAll('[data-slide-panel]')];
+  const dots = [...document.querySelectorAll('.slide-dot')];
+  currentSlide = (index + slides.length) % slides.length;
+  slides.forEach((slide, i) => {
+    slide.classList.toggle('is-current', i === currentSlide);
+    slide.setAttribute('aria-hidden', String(i !== currentSlide));
+  });
+  dots.forEach((dot, i) => dot.classList.toggle('active', i === currentSlide));
+}
+document.querySelector('#prevSlide').addEventListener('click', () => showPromoSlide(currentSlide - 1));
+document.querySelector('#nextSlide').addEventListener('click', () => showPromoSlide(currentSlide + 1));
+document.querySelectorAll('.slide-dot').forEach(dot => dot.addEventListener('click', () => showPromoSlide(Number(dot.dataset.slide))));
+setInterval(() => showPromoSlide(currentSlide + 1), 6500);
 
 document.querySelector('#newsletterForm').addEventListener('submit', async event => {
   event.preventDefault();
