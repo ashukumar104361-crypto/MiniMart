@@ -18,4 +18,4 @@ Create a **Web Service** for this repository, leave Root Directory blank, set Bu
 
 ## Notes
 
-The checkout and newsletter forms are demo interactions; they do not send data or process payments. Product photos and web fonts are loaded from external image and font services, so those need an internet connection.
+Checkout collects delivery details and saves a cash-on-delivery order. It does not charge online or send an email confirmation. Orders and newsletter signups are stored in local JSON storage; add a persistent database before relying on customer or order data. Product photos and web fonts load from external image and font services, so those need an internet connection. Local product illustrations are used if an online photo fails to load.

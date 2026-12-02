@@ -224,6 +224,17 @@ async function handleApi(request, response, pathname) {
   if (request.method === 'POST' && pathname === '/api/orders') {
     try {
       const body = await readJsonBody(request);
+      const customer = body.customer && typeof body.customer === 'object' ? body.customer : {};
+      const name = typeof customer.name === 'string' ? customer.name.trim().slice(0, 60) : '';
+      const email = typeof customer.email === 'string' ? customer.email.trim().toLowerCase() : '';
+      const phone = typeof customer.phone === 'string' ? customer.phone.trim() : '';
+      const address = typeof customer.address === 'string' ? customer.address.trim().slice(0, 300) : '';
+      const city = typeof customer.city === 'string' ? customer.city.trim().slice(0, 80) : '';
+      const postalCode = typeof customer.postalCode === 'string' ? customer.postalCode.trim() : '';
+      if (!name || !isValidEmail(email) || !/^\+?[0-9\s()-]{10,18}$/.test(phone) || address.length < 5 || !city || !/^[a-zA-Z0-9\s-]{4,10}$/.test(postalCode)) {
+        sendJson(response, 400, { error: 'Enter a valid name, email, phone, delivery address, city, and postal code.' }, corsHeaders);
+        return;
+      }
       if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > products.length) {
         sendJson(response, 400, { error: 'Add at least one valid product to your bag.' }, corsHeaders);
         return;
@@ -238,11 +249,20 @@ async function handleApi(request, response, pathname) {
         items.push({ id: product.id, name: product.name, quantity: item.quantity, unitPrice: product.price });
       }
       const total = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
-      const order = { id: `MM-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, items, total, status: 'received', createdAt: new Date().toISOString() };
+      const order = {
+        id: `MM-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        items,
+        customer: { name, email, phone, address, city, postalCode },
+        total,
+        paymentMethod: 'cash_on_delivery',
+        paymentStatus: 'due_on_delivery',
+        status: 'received',
+        createdAt: new Date().toISOString()
+      };
       const store = readStore();
       store.orders.push(order);
       writeStore(store);
-      sendJson(response, 201, { message: 'Your demo order was saved.', order }, corsHeaders);
+      sendJson(response, 201, { message: 'Your order was received.', order }, corsHeaders);
     } catch (error) {
       sendJson(response, error.status || 400, { error: error.message || 'Could not save the order.' }, corsHeaders);
     }

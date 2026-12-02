@@ -180,30 +180,80 @@ document.querySelector('#newsletterForm').addEventListener('submit', async event
   }
 });
 
-document.querySelector('#checkoutButton').addEventListener('click', async event => {
-  const button = event.currentTarget;
+document.querySelector('#checkoutButton').addEventListener('click', openCheckout);
+
+renderProducts();
+renderCart();
+
+const checkoutOverlay = document.querySelector('#checkoutOverlay');
+const orderForm = document.querySelector('#orderForm');
+const orderMessage = document.querySelector('#orderMessage');
+let currentUser = null;
+
+function renderCheckoutSummary() {
+  const entries = Object.entries(cart).filter(([, quantity]) => quantity > 0);
+  const total = entries.reduce((sum, [id, quantity]) => sum + products.find(product => product.id === id).price * quantity, 0);
+  document.querySelector('#checkoutSummary').innerHTML = entries.map(([id, quantity]) => {
+    const product = products.find(entry => entry.id === id);
+    return '<div class="checkout-summary-line"><span>' + product.name + ' x ' + quantity + '</span><strong>' + money(product.price * quantity) + '</strong></div>';
+  }).join('') + '<div class="checkout-summary-total"><span>Order total</span><strong>' + money(total) + '</strong></div>';
+}
+
+function openCheckout() {
   if (!Object.keys(cart).length) return;
+  renderCheckoutSummary();
+  if (currentUser) {
+    if (!document.querySelector('#orderName').value) document.querySelector('#orderName').value = currentUser.name;
+    if (!document.querySelector('#orderEmail').value) document.querySelector('#orderEmail').value = currentUser.email;
+  }
+  orderMessage.textContent = '';
+  setDrawer(false);
+  checkoutOverlay.hidden = false;
+  document.body.classList.add('no-scroll');
+  document.querySelector('#orderName').focus();
+}
+
+function closeCheckout() {
+  checkoutOverlay.hidden = true;
+  document.body.classList.remove('no-scroll');
+}
+
+document.querySelector('#checkoutClose').addEventListener('click', closeCheckout);
+checkoutOverlay.addEventListener('click', event => { if (event.target === checkoutOverlay) closeCheckout(); });
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && !checkoutOverlay.hidden) closeCheckout(); });
+
+orderForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!orderForm.reportValidity()) return;
+  const button = document.querySelector('#placeOrderButton');
   button.disabled = true;
+  orderMessage.textContent = 'Saving your order...';
   try {
-    const response = await fetch(`${API_BASE_URL}/api/orders`, {
+    const customer = {
+      name: document.querySelector('#orderName').value.trim(),
+      email: document.querySelector('#orderEmail').value.trim(),
+      phone: document.querySelector('#orderPhone').value.trim(),
+      address: document.querySelector('#orderAddress').value.trim(),
+      city: document.querySelector('#orderCity').value.trim(),
+      postalCode: document.querySelector('#orderPostal').value.trim()
+    };
+    const response = await fetch(API_BASE_URL + '/api/orders', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ items: Object.entries(cart).map(([id, quantity]) => ({ id, quantity })) })
+      body: JSON.stringify({ customer, items: Object.entries(cart).map(([id, quantity]) => ({ id, quantity })) })
     });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || 'Could not save your order.');
+    if (!response.ok) throw new Error(result.error || 'Could not place your order.');
     cart = {};
     saveCart(); renderCart();
-    setDrawer(false);
-    showToast(`Order ${result.order.id} received. Total ${money(result.order.total)}.`);
+    orderForm.reset();
+    closeCheckout();
+    showToast('Order ' + result.order.id + ' received! Total ' + money(result.order.total) + '.');
   } catch (error) {
-    showToast(error.message || 'Could not connect. Please try again.');
+    orderMessage.textContent = error.message || 'Could not connect. Please try again.';
   } finally {
     button.disabled = false;
   }
 });
-
-renderProducts();
-renderCart();
 
 const authOverlay = document.querySelector('#authOverlay');
 const authForm = document.querySelector('#authForm');
@@ -214,6 +264,7 @@ const authPassword = document.querySelector('#authPassword');
 let authMode = 'login';
 
 function updateAccountControls(user) {
+  currentUser = user || null;
   const signedIn = Boolean(user);
   document.querySelector('#accountActions').hidden = signedIn;
   document.querySelector('#signedInActions').hidden = !signedIn;
