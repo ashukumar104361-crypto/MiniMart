@@ -14,7 +14,7 @@ For Windows PowerShell, you can create the environment file with `Copy-Item .env
 
 ## Deploy on Render
 
-Create a **Web Service** for this repository, leave Root Directory blank, set Build Command to `npm install`, and set Start Command to `npm start`. Render provides `PORT` automatically. For sign-in from Vercel, set `CLIENT_URL` to `https://minimart-pi.vercel.app` and set `JWT_SECRET` to a private random value in Render's Environment settings. Never publish the real secret in GitHub. No database is required for the demo; accounts, orders, and newsletter signups are written to local JSON storage, which is temporary on Render unless a persistent disk is configured. Use a persistent database before relying on accounts or order history.
+Create a **Web Service** for this repository, leave Root Directory blank, set Build Command to `npm install`, and set Start Command to `npm start`. Render provides `PORT` automatically. Vercel forwards `/api` requests to this Render service using `vercel.json`. A `JWT_SECRET` can be set to a private random value in Render's Environment settings; never publish a real secret in GitHub. No database is required for the demo; accounts, orders, and newsletter signups are written to local JSON storage, which is temporary on Render unless a persistent disk is configured. Use a persistent database before relying on accounts or order history.
 
 ## Notes
 
