@@ -1,0 +1,14 @@
+{
+  "name": "minimart-storefront-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Responsive MiniMart storefront and lightweight Node.js API",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=20.6.0"
+  }
+}
