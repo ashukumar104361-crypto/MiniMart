@@ -1,6 +1,6 @@
 # MiniMart
 
-A responsive sample storefront built with plain HTML, CSS, and JavaScript. It has eight sample products, search, category filters, a shopping bag, and working sign-up/login. Product photography loads from Unsplash; locally stored illustrations in `images/` are used if an online image is unavailable. The API hashes account passwords and signs short-lived sessions.
+A responsive sample storefront built with plain HTML, CSS, and JavaScript. It has eight sample products, search, category filters, a shopping bag, working sign-up/login, account order history, and a marketplace price-search panel. Product photography loads from Unsplash; locally stored illustrations in `images/` are used if an online image is unavailable. The API hashes account passwords and signs short-lived sessions.
 
 ## Run locally
 
@@ -18,4 +18,4 @@ Create a **Web Service** for this repository, leave Root Directory blank, set Bu
 
 ## Notes
 
-Checkout collects delivery details and saves a cash-on-delivery order. It does not charge online or send an email confirmation. Orders and newsletter signups are stored in local JSON storage; add a persistent database before relying on customer or order data. Product photos and web fonts load from external image and font services, so those need an internet connection. Local product illustrations are used if an online photo fails to load.
+Checkout collects delivery details and saves a cash-on-delivery order. It does not charge online or send an email confirmation. Orders and newsletter signups are stored in local JSON storage; add a persistent database before relying on customer or order data. The price-search panel opens marketplace listings; it does not retrieve exact competitor prices because no marketplace product-feed credentials are configured. Product photos and web fonts load from external image and font services, so those need an internet connection. Local product illustrations are used if an online photo fails to load.

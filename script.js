@@ -1,12 +1,12 @@
 const products = [
-  {id:'glass-bottle',name:'Sunday Glass Bottle',category:'Accessories',price:449,oldPrice:599,badge:'A little favorite',badgeStyle:'favorite',rating:'4.9',reviews:128,image:'https://images.unsplash.com/photo-1602143407151-7111542de6e8?auto=format&fit=crop&w=680&q=80',fallback:'images/product1.svg',alt:'Reusable colorful water bottle'},
-  {id:'clay-candle',name:'Soft Morning Candle',category:'Home',price:549,oldPrice:null,badge:'Slow Sunday energy',badgeStyle:'',rating:'4.8',reviews:94,image:'https://images.unsplash.com/photo-1602874801007-bd458bb1b8b6?auto=format&fit=crop&w=680&q=80',fallback:'images/product2.svg',alt:'Warmly glowing handmade candle'},
-  {id:'canvas-tote',name:'The Everyday Tote',category:'Accessories',price:699,oldPrice:null,badge:'Your new plus one',badgeStyle:'',rating:'4.9',reviews:167,image:'https://images.unsplash.com/photo-1590874103328-eac38a683ce7?auto=format&fit=crop&w=680&q=80',fallback:'images/product3.svg',alt:'Stylish everyday tote bag'},
-  {id:'ceramic-mug',name:'Little Ritual Mug',category:'Home',price:399,oldPrice:499,badge:'Morning made nicer',badgeStyle:'',rating:'4.7',reviews:82,image:'https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?auto=format&fit=crop&w=680&q=80',fallback:'images/product4.svg',alt:'Simple handcrafted ceramic mug'},
-  {id:'face-oil',name:'A Good Day Face Oil',category:'Wellness',price:799,oldPrice:null,badge:'A moment for you',badgeStyle:'favorite',rating:'4.9',reviews:113,image:'https://images.unsplash.com/photo-1601049541289-9b1b7bbbfe19?auto=format&fit=crop&w=680&q=80',fallback:'images/product5.svg',alt:'Natural skincare bottle on a shelf'},
-  {id:'notebook',name:'Small Thoughts Notebook',category:'Accessories',price:299,oldPrice:null,badge:'For the big ideas',badgeStyle:'',rating:'4.8',reviews:76,image:'https://images.unsplash.com/photo-1531346878377-a5be20888e57?auto=format&fit=crop&w=680&q=80',fallback:'images/product6.svg',alt:'Colorful notebooks for everyday notes'},
-  {id:'soap-set',name:'Nice Day Soap Duo',category:'Wellness',price:349,oldPrice:429,badge:'A tiny pick-me-up',badgeStyle:'',rating:'4.8',reviews:91,image:'https://images.unsplash.com/photo-1600857544200-b2f666a9a2ec?auto=format&fit=crop&w=680&q=80',fallback:'images/product7.svg',alt:'Handmade soap for a little self care'},
-  {id:'desk-planter',name:'Desktop Daydream Planter',category:'Home',price:499,oldPrice:null,badge:'Green looks good on you',badgeStyle:'favorite',rating:'4.9',reviews:103,image:'https://images.unsplash.com/photo-1485955900006-10f4d324d411?auto=format&fit=crop&w=680&q=80',fallback:'images/product8.svg',alt:'Leafy green houseplant in a ceramic pot'}
+  {id:'glass-bottle',searchTerm:'reusable water bottle glass',name:'Sunday Glass Bottle',category:'Accessories',price:449,oldPrice:599,badge:'A little favorite',badgeStyle:'favorite',rating:'4.9',reviews:128,image:'https://images.unsplash.com/photo-1602143407151-7111542de6e8?auto=format&fit=crop&w=680&q=80',fallback:'images/product1.svg',alt:'Reusable colorful water bottle'},
+  {id:'clay-candle',searchTerm:'scented jar candle',name:'Soft Morning Candle',category:'Home',price:549,oldPrice:null,badge:'Slow Sunday energy',badgeStyle:'',rating:'4.8',reviews:94,image:'https://images.unsplash.com/photo-1602874801007-bd458bb1b8b6?auto=format&fit=crop&w=680&q=80',fallback:'images/product2.svg',alt:'Warmly glowing handmade candle'},
+  {id:'canvas-tote',searchTerm:'canvas tote bag',name:'The Everyday Tote',category:'Accessories',price:699,oldPrice:null,badge:'Your new plus one',badgeStyle:'',rating:'4.9',reviews:167,image:'https://images.unsplash.com/photo-1590874103328-eac38a683ce7?auto=format&fit=crop&w=680&q=80',fallback:'images/product3.svg',alt:'Stylish everyday tote bag'},
+  {id:'ceramic-mug',searchTerm:'ceramic coffee mug',name:'Little Ritual Mug',category:'Home',price:399,oldPrice:499,badge:'Morning made nicer',badgeStyle:'',rating:'4.7',reviews:82,image:'https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?auto=format&fit=crop&w=680&q=80',fallback:'images/product4.svg',alt:'Simple handcrafted ceramic mug'},
+  {id:'face-oil',searchTerm:'face oil skincare',name:'A Good Day Face Oil',category:'Wellness',price:799,oldPrice:null,badge:'A moment for you',badgeStyle:'favorite',rating:'4.9',reviews:113,image:'https://images.unsplash.com/photo-1601049541289-9b1b7bbbfe19?auto=format&fit=crop&w=680&q=80',fallback:'images/product5.svg',alt:'Natural skincare bottle on a shelf'},
+  {id:'notebook',searchTerm:'notebook journal',name:'Small Thoughts Notebook',category:'Accessories',price:299,oldPrice:null,badge:'For the big ideas',badgeStyle:'',rating:'4.8',reviews:76,image:'https://images.unsplash.com/photo-1531346878377-a5be20888e57?auto=format&fit=crop&w=680&q=80',fallback:'images/product6.svg',alt:'Colorful notebooks for everyday notes'},
+  {id:'soap-set',searchTerm:'handmade soap set',name:'Nice Day Soap Duo',category:'Wellness',price:349,oldPrice:429,badge:'A tiny pick-me-up',badgeStyle:'',rating:'4.8',reviews:91,image:'https://images.unsplash.com/photo-1600857544200-b2f666a9a2ec?auto=format&fit=crop&w=680&q=80',fallback:'images/product7.svg',alt:'Handmade soap for a little self care'},
+  {id:'desk-planter',searchTerm:'indoor plant ceramic pot',name:'Desktop Daydream Planter',category:'Home',price:499,oldPrice:null,badge:'Green looks good on you',badgeStyle:'favorite',rating:'4.9',reviews:103,image:'https://images.unsplash.com/photo-1485955900006-10f4d324d411?auto=format&fit=crop&w=680&q=80',fallback:'images/product8.svg',alt:'Leafy green houseplant in a ceramic pot'}
 ];
 
 const money = amount => `â‚¹${amount.toLocaleString('en-IN')}`;
@@ -48,7 +48,7 @@ function renderProducts() {
   grid.innerHTML = matching.length ? matching.map(product => `
     <article class="product-card">
       <div class="product-image-wrap"><img class="product-image" src="${product.image}" data-fallback="${product.fallback}" alt="${product.alt}" loading="lazy"><span class="product-badge ${product.badgeStyle === 'favorite' ? 'badge-favorite' : ''}">${product.badge}</span><button class="quick-add" data-add="${product.id}" aria-label="Add ${product.name} to bag">+</button></div>
-      <div class="product-info"><div class="product-copy"><div class="product-category">${product.category}</div><h3 class="product-name">${product.name}</h3><div class="product-rating">â˜…â˜…â˜…â˜…â˜… <span>${product.rating} (${product.reviews})</span></div></div><div class="product-price">${money(product.price)}${product.oldPrice ? ` <span class="product-old-price">${money(product.oldPrice)}</span>` : ''}</div></div>
+      <div class="product-info"><div class="product-copy"><div class="product-category">${product.category}</div><h3 class="product-name">${product.name}</h3><div class="product-rating">â˜…â˜…â˜…â˜…â˜… <span>${product.rating} (${product.reviews})</span></div><button class="product-compare" data-compare="${product.id}">Compare prices <span aria-hidden="true">&rarr;</span></button></div><div class="product-price">${money(product.price)}${product.oldPrice ? ` <span class="product-old-price">${money(product.oldPrice)}</span>` : ''}</div></div>
     </article>`).join('') : `<div class="no-results"><span>âœ³</span><h3>No little finds just yet.</h3><p>Try a different search or take a peek at everything.</p><button class="primary-button" id="resetFilters">See everything <span>â†—</span></button></div>`;
 }
 
@@ -102,6 +102,8 @@ function setDrawer(open) {
 }
 
 document.addEventListener('click', event => {
+  const compareButton = event.target.closest('[data-compare]');
+  if (compareButton) openPriceCompare(compareButton.dataset.compare);
   const addButton = event.target.closest('[data-add]');
   if (addButton) addToCart(addButton.dataset.add);
   const quantityButton = event.target.closest('[data-quantity]');
@@ -442,3 +444,35 @@ async function restoreAccountSession() {
 }
 
 restoreAccountSession();
+
+const priceCompareOverlay = document.querySelector('#priceCompareOverlay');
+
+function openPriceCompare(productId) {
+  const product = products.find(entry => entry.id === productId);
+  if (!product) return;
+  const searchTerm = product.searchTerm || product.name;
+  const query = encodeURIComponent(searchTerm);
+  document.querySelector('#priceCompareTitle').textContent = product.name;
+  document.querySelector('#priceCompareIntro').textContent = 'Search current listings for ' + searchTerm + '.';
+  document.querySelector('#ourProductPrice').textContent = money(product.price);
+  const retailers = [
+    { name: 'Amazon India', detail: 'Search Amazon listings', url: 'https://www.amazon.in/s?k=' + query, mark: 'a', tone: 'amazon' },
+    { name: 'Flipkart', detail: 'Search Flipkart listings', url: 'https://www.flipkart.com/search?q=' + query, mark: 'f', tone: 'flipkart' },
+    { name: 'Meesho', detail: 'Search Meesho listings', url: 'https://www.meesho.com/search?q=' + query, mark: 'm', tone: 'meesho' }
+  ];
+  document.querySelector('#marketplaceList').innerHTML = retailers.map(retailer =>
+    '<a class="marketplace-row" href="' + retailer.url + '" target="_blank" rel="noopener noreferrer"><span class="marketplace-mark mark-' + retailer.tone + '">' + retailer.mark + '</span><span class="marketplace-copy"><strong>' + retailer.name + '</strong><small>' + retailer.detail + '</small></span><span class="marketplace-action">View prices <span aria-hidden="true">&rarr;</span></span></a>'
+  ).join('');
+  priceCompareOverlay.hidden = false;
+  document.body.classList.add('no-scroll');
+  document.querySelector('#priceCompareClose').focus();
+}
+
+function closePriceCompare() {
+  priceCompareOverlay.hidden = true;
+  document.body.classList.remove('no-scroll');
+}
+
+document.querySelector('#priceCompareClose').addEventListener('click', closePriceCompare);
+priceCompareOverlay.addEventListener('click', event => { if (event.target === priceCompareOverlay) closePriceCompare(); });
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && !priceCompareOverlay.hidden) closePriceCompare(); });
