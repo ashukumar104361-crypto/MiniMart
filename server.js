@@ -308,10 +308,6 @@ http.createServer((request, response) => {
       'Content-Type': contentTypes[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
       'X-Content-Type-Options': 'nosniff'
     };
-    if (allowedClientUrl) {
-      headers['Access-Control-Allow-Origin'] = allowedClientUrl;
-      headers.Vary = 'Origin';
-    }
     response.writeHead(200, headers);
     response.end(contents);
   });
