@@ -316,6 +316,8 @@ const checkoutOverlay = document.querySelector('#checkoutOverlay');
 const orderForm = document.querySelector('#orderForm');
 const orderMessage = document.querySelector('#orderMessage');
 let currentUser = null;
+let checkoutPendingAuth = false;
+let sessionRestorePromise = Promise.resolve();
 const myOrdersOverlay = document.querySelector('#myOrdersOverlay');
 const myOrdersList = document.querySelector('#myOrdersList');
 const ordersMessage = document.querySelector('#ordersMessage');
@@ -373,9 +375,11 @@ function renderCheckoutSummary() {
   }).join('') + '<div class="checkout-summary-total"><span>Order total</span><strong>' + money(total) + '</strong></div>';
 }
 
-function openCheckout() {
+async function openCheckout() {
   if (!Object.keys(cart).length) return;
+  await sessionRestorePromise;
   if (!currentUser) {
+    checkoutPendingAuth = true;
     setDrawer(false);
     openAuth('login');
     showToast('Log in or create an account to place and track your order.');
@@ -500,8 +504,11 @@ authForm.addEventListener('submit', async event => {
     if (!response.ok) throw new Error(result.error || 'Could not sign in. Please try again.');
     localStorage.setItem(authStorageKey, result.token);
     updateAccountControls(result.user);
+    const continueToCheckout = checkoutPendingAuth;
+    checkoutPendingAuth = false;
     closeAuth();
     showToast(`Welcome${authMode === 'signup' ? ' to MiniMart' : ' back'}, ${result.user.name.split(' ')[0]}!`);
+    if (continueToCheckout && Object.keys(cart).length) openCheckout();
   } catch (error) {
     authMessage.textContent = error.message || 'Could not connect to the account service.';
   } finally {
@@ -514,6 +521,9 @@ document.querySelector('#logoutButton').addEventListener('click', () => {
   updateAccountControls(null);
   showToast('You have logged out. See you again soon!');
 });
+
+document.querySelector('#authClose').addEventListener('click', () => { checkoutPendingAuth = false; });
+authOverlay.addEventListener('click', event => { if (event.target === authOverlay) checkoutPendingAuth = false; });
 
 document.querySelector('#myOrdersButton').addEventListener('click', openMyOrders);
 document.querySelector('#myOrdersClose').addEventListener('click', closeMyOrders);
@@ -568,7 +578,7 @@ async function restoreAccountSession() {
   }
 }
 
-restoreAccountSession();
+sessionRestorePromise = restoreAccountSession();
 
 const priceCompareOverlay = document.querySelector('#priceCompareOverlay');
 
