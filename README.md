@@ -1,6 +1,6 @@
 # MiniMart
 
-A responsive sample storefront built with plain HTML, CSS, and JavaScript. It has eight sample products, search, category filters, a shopping bag, and working sign-up/login. Product illustrations live locally in `images/`, so they do not need an image download or external image service. The API hashes account passwords and signs short-lived sessions.
+A responsive sample storefront built with plain HTML, CSS, and JavaScript. It has eight sample products, search, category filters, a shopping bag, and working sign-up/login. Product photography loads from Unsplash; locally stored illustrations in `images/` are used if an online image is unavailable. The API hashes account passwords and signs short-lived sessions.
 
 ## Run locally
 

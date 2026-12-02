@@ -1,12 +1,12 @@
 const products = [
-  {id:'glass-bottle',name:'Sunday Glass Bottle',category:'Accessories',price:449,oldPrice:599,badge:'A little favorite',badgeStyle:'favorite',rating:'4.9',reviews:128,image:'images/product1.jpg',alt:'Reusable colorful water bottle'},
-  {id:'clay-candle',name:'Soft Morning Candle',category:'Home',price:549,oldPrice:null,badge:'Slow Sunday energy',badgeStyle:'',rating:'4.8',reviews:94,image:'images/product2.jpg',alt:'Warmly glowing handmade candle'},
-  {id:'canvas-tote',name:'The Everyday Tote',category:'Accessories',price:699,oldPrice:null,badge:'Your new plus one',badgeStyle:'',rating:'4.9',reviews:167,image:'images/product3.jpg',alt:'Stylish everyday tote bag'},
-  {id:'ceramic-mug',name:'Little Ritual Mug',category:'Home',price:399,oldPrice:499,badge:'Morning made nicer',badgeStyle:'',rating:'4.7',reviews:82,image:'images/product4.jpg',alt:'Simple handcrafted ceramic mug'},
-  {id:'face-oil',name:'A Good Day Face Oil',category:'Wellness',price:799,oldPrice:null,badge:'A moment for you',badgeStyle:'favorite',rating:'4.9',reviews:113,image:'images/product5.jpg',alt:'Natural skincare bottle on a shelf'},
-  {id:'notebook',name:'Small Thoughts Notebook',category:'Accessories',price:299,oldPrice:null,badge:'For the big ideas',badgeStyle:'',rating:'4.8',reviews:76,image:'images/product6.jpg',alt:'Colorful notebooks for everyday notes'},
-  {id:'soap-set',name:'Nice Day Soap Duo',category:'Wellness',price:349,oldPrice:429,badge:'A tiny pick-me-up',badgeStyle:'',rating:'4.8',reviews:91,image:'images/product7.jpg',alt:'Handmade soap for a little self care'},
-  {id:'desk-planter',name:'Desktop Daydream Planter',category:'Home',price:499,oldPrice:null,badge:'Green looks good on you',badgeStyle:'favorite',rating:'4.9',reviews:103,image:'images/product8.jpg',alt:'Leafy green houseplant in a ceramic pot'}
+  {id:'glass-bottle',name:'Sunday Glass Bottle',category:'Accessories',price:449,oldPrice:599,badge:'A little favorite',badgeStyle:'favorite',rating:'4.9',reviews:128,image:'https://images.unsplash.com/photo-1602143407151-7111542de6e8?auto=format&fit=crop&w=680&q=80',fallback:'images/product1.svg',alt:'Reusable colorful water bottle'},
+  {id:'clay-candle',name:'Soft Morning Candle',category:'Home',price:549,oldPrice:null,badge:'Slow Sunday energy',badgeStyle:'',rating:'4.8',reviews:94,image:'https://images.unsplash.com/photo-1602874801007-bd458bb1b8b6?auto=format&fit=crop&w=680&q=80',fallback:'images/product2.svg',alt:'Warmly glowing handmade candle'},
+  {id:'canvas-tote',name:'The Everyday Tote',category:'Accessories',price:699,oldPrice:null,badge:'Your new plus one',badgeStyle:'',rating:'4.9',reviews:167,image:'https://images.unsplash.com/photo-1590874103328-eac38a683ce7?auto=format&fit=crop&w=680&q=80',fallback:'images/product3.svg',alt:'Stylish everyday tote bag'},
+  {id:'ceramic-mug',name:'Little Ritual Mug',category:'Home',price:399,oldPrice:499,badge:'Morning made nicer',badgeStyle:'',rating:'4.7',reviews:82,image:'https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?auto=format&fit=crop&w=680&q=80',fallback:'images/product4.svg',alt:'Simple handcrafted ceramic mug'},
+  {id:'face-oil',name:'A Good Day Face Oil',category:'Wellness',price:799,oldPrice:null,badge:'A moment for you',badgeStyle:'favorite',rating:'4.9',reviews:113,image:'https://images.unsplash.com/photo-1601049541289-9b1b7bbbfe19?auto=format&fit=crop&w=680&q=80',fallback:'images/product5.svg',alt:'Natural skincare bottle on a shelf'},
+  {id:'notebook',name:'Small Thoughts Notebook',category:'Accessories',price:299,oldPrice:null,badge:'For the big ideas',badgeStyle:'',rating:'4.8',reviews:76,image:'https://images.unsplash.com/photo-1531346878377-a5be20888e57?auto=format&fit=crop&w=680&q=80',fallback:'images/product6.svg',alt:'Colorful notebooks for everyday notes'},
+  {id:'soap-set',name:'Nice Day Soap Duo',category:'Wellness',price:349,oldPrice:429,badge:'A tiny pick-me-up',badgeStyle:'',rating:'4.8',reviews:91,image:'https://images.unsplash.com/photo-1600857544200-b2f666a9a2ec?auto=format&fit=crop&w=680&q=80',fallback:'images/product7.svg',alt:'Handmade soap for a little self care'},
+  {id:'desk-planter',name:'Desktop Daydream Planter',category:'Home',price:499,oldPrice:null,badge:'Green looks good on you',badgeStyle:'favorite',rating:'4.9',reviews:103,image:'https://images.unsplash.com/photo-1485955900006-10f4d324d411?auto=format&fit=crop&w=680&q=80',fallback:'images/product8.svg',alt:'Leafy green houseplant in a ceramic pot'}
 ];
 
 const money = amount => `â‚¹${amount.toLocaleString('en-IN')}`;
@@ -47,7 +47,7 @@ function renderProducts() {
   document.querySelector('#resultsLabel').textContent = searchQuery ? `${matching.length} little ${matching.length === 1 ? 'find' : 'finds'} to love.` : activeCategory === 'All' ? 'A few good things we think youâ€™ll love.' : `Good finds, picked from ${activeCategory.toLowerCase()}.`;
   grid.innerHTML = matching.length ? matching.map(product => `
     <article class="product-card">
-      <div class="product-image-wrap"><img class="product-image" src="${product.image}" alt="${product.alt}" loading="lazy"><span class="product-badge ${product.badgeStyle === 'favorite' ? 'badge-favorite' : ''}">${product.badge}</span><button class="quick-add" data-add="${product.id}" aria-label="Add ${product.name} to bag">+</button></div>
+      <div class="product-image-wrap"><img class="product-image" src="${product.image}" data-fallback="${product.fallback}" alt="${product.alt}" loading="lazy"><span class="product-badge ${product.badgeStyle === 'favorite' ? 'badge-favorite' : ''}">${product.badge}</span><button class="quick-add" data-add="${product.id}" aria-label="Add ${product.name} to bag">+</button></div>
       <div class="product-info"><div class="product-copy"><div class="product-category">${product.category}</div><h3 class="product-name">${product.name}</h3><div class="product-rating">â˜…â˜…â˜…â˜…â˜… <span>${product.rating} (${product.reviews})</span></div></div><div class="product-price">${money(product.price)}${product.oldPrice ? ` <span class="product-old-price">${money(product.oldPrice)}</span>` : ''}</div></div>
     </article>`).join('') : `<div class="no-results"><span>âœ³</span><h3>No little finds just yet.</h3><p>Try a different search or take a peek at everything.</p><button class="primary-button" id="resetFilters">See everything <span>â†—</span></button></div>`;
 }
@@ -61,13 +61,22 @@ function renderCart() {
   cartFooter.hidden = count === 0;
   cartItemsEl.innerHTML = Object.entries(cart).filter(([, qty]) => qty > 0).map(([id, qty]) => {
     const product = products.find(p => p.id === id);
-    return `<article class="cart-item"><img src="${product.image}" alt="${product.alt}"><div class="cart-item-info"><div class="cart-item-category">${product.category}</div><div class="cart-item-name">${product.name}</div><div class="cart-item-price">${money(product.price)} each</div><div class="quantity-control"><button data-quantity="${id}" data-change="-1" aria-label="Remove one ${product.name}">âˆ’</button><span>${qty}</span><button data-quantity="${id}" data-change="1" aria-label="Add one ${product.name}">+</button></div></div><div class="cart-line-total">${money(product.price * qty)}<button class="remove-item" data-remove="${id}">Remove</button></div></article>`;
+    return `<article class="cart-item"><img src="${product.image}" data-fallback="${product.fallback}" alt="${product.alt}"><div class="cart-item-info"><div class="cart-item-category">${product.category}</div><div class="cart-item-name">${product.name}</div><div class="cart-item-price">${money(product.price)} each</div><div class="quantity-control"><button data-quantity="${id}" data-change="-1" aria-label="Remove one ${product.name}">âˆ’</button><span>${qty}</span><button data-quantity="${id}" data-change="1" aria-label="Add one ${product.name}">+</button></div></div><div class="cart-line-total">${money(product.price * qty)}<button class="remove-item" data-remove="${id}">Remove</button></div></article>`;
   }).join('');
   cartTotal.textContent = money(total);
   const remaining = Math.max(0, 999 - total);
   document.querySelector('#shippingNote').textContent = remaining ? `Just ${money(remaining)} more and delivery is on us âœ³` : 'Your delivery is on us. Nice choice âœ³';
   document.querySelector('#checkoutButton').setAttribute('aria-label', `Checkout, total ${money(total)}`);
 }
+
+document.addEventListener('error', event => {
+  const image = event.target;
+  if (image instanceof HTMLImageElement && image.dataset.fallback) {
+    const fallback = image.dataset.fallback;
+    image.dataset.fallback = '';
+    image.src = fallback;
+  }
+}, true);
 
 function showToast(message) {
   toast.textContent = message;
