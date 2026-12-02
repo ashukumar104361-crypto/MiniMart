@@ -9,6 +9,25 @@ const products = [
   {id:'desk-planter',searchTerm:'indoor plant ceramic pot',name:'Desktop Daydream Planter',category:'Home',price:499,oldPrice:null,badge:'Green looks good on you',badgeStyle:'favorite',rating:'4.9',reviews:103,image:'https://images.unsplash.com/photo-1485955900006-10f4d324d411?auto=format&fit=crop&w=680&q=80',fallback:'images/product8.svg',alt:'Leafy green houseplant in a ceramic pot'}
 ];
 
+// Hydrate the storefront from the product API when available, keeping the local
+// catalog as an offline fallback. The API owns current names, categories and prices.
+async function loadLiveProducts() {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/products`, { cache: 'no-store' });
+    if (!response.ok) return;
+    const payload = await response.json();
+    if (!Array.isArray(payload.products) || !payload.products.length) return;
+    const liveById = new Map(payload.products.map(product => [product.id, product]));
+    for (let index = 0; index < products.length; index += 1) {
+      const live = liveById.get(products[index].id);
+      if (!live || !Number.isFinite(Number(live.price))) continue;
+      products[index] = { ...products[index], ...live, price: Number(live.price) };
+    }
+    renderProducts();
+    renderCart();
+  } catch { /* Keep the storefront usable with its bundled catalog. */ }
+}
+
 const money = amount => `â‚¹${amount.toLocaleString('en-IN')}`;
 const API_BASE_URL = window.MINIMART_API_BASE_URL || '';
 const authStorageKey = 'minimart-session';
@@ -22,6 +41,8 @@ const cartFooter = document.querySelector('#cartFooter');
 const cartDrawer = document.querySelector('#cartDrawer');
 const cartOverlay = document.querySelector('#cartOverlay');
 const toast = document.querySelector('#toast');
+const searchInput = document.querySelector('#searchInput');
+const searchSuggestions = document.querySelector('#searchSuggestions');
 let activeCategory = 'All';
 let searchQuery = '';
 let activeWishlist = false;
@@ -73,6 +94,21 @@ function renderProducts() {
     return '<article class="product-card"><div class="product-image-wrap"><img class="product-image" src="' + product.image + '" data-fallback="' + product.fallback + '" alt="' + product.alt + '" loading="lazy"><span class="product-badge ' + (product.badgeStyle === 'favorite' ? 'badge-favorite' : '') + '">' + product.badge + '</span><button class="wishlist-toggle ' + (saved ? 'is-saved' : '') + '" data-wishlist="' + product.id + '" aria-label="' + (saved ? 'Remove ' : 'Save ') + product.name + '" aria-pressed="' + saved + '">&#9825;</button></div><div class="product-info"><div class="product-category">' + product.category + '</div><h3 class="product-name">' + product.name + '</h3><div class="product-rating"><span aria-hidden="true">&#9733;</span> ' + product.rating + ' <span class="rating-count">(' + product.reviews + ')</span></div><div class="product-price">' + money(product.price) + oldPrice + '</div><button class="product-compare" data-compare="' + product.id + '">Compare prices <span aria-hidden="true">&rarr;</span></button><button class="card-add" data-add="' + product.id + '">Add to cart <span aria-hidden="true">+</span></button></div></article>';
   }).join('') : '<div class="no-results"><span>&#10022;</span><h3>Nothing here just yet.</h3><p>Try another search or browse all our finds.</p><button class="primary-button" id="resetFilters">Show all products <span>&rarr;</span></button></div>';
 }
+
+function renderSearchSuggestions(query) {
+  const cleanQuery = query.trim().toLowerCase();
+  if (cleanQuery.length < 2) {
+    searchSuggestions.hidden = true;
+    searchInput.setAttribute('aria-expanded', 'false');
+    return;
+  }
+  const matches = products.filter(product => `${product.name} ${product.category} ${product.searchTerm}`.toLowerCase().includes(cleanQuery)).slice(0, 5);
+  searchSuggestions.innerHTML = matches.length
+    ? matches.map(product => `<button class="search-suggestion" type="button" role="option" data-suggest-product="${product.id}"><img src="${product.fallback}" alt=""><span><strong>${product.name}</strong><small>${product.category}</small></span><b>${money(product.price)}</b></button>`).join('')
+    : `<div class="suggestion-empty">No matches yet. Press Enter to search.</div>`;
+  searchSuggestions.hidden = false;
+  searchInput.setAttribute('aria-expanded', 'true');
+}
 function renderCart() {
   const count = Object.values(cart).reduce((sum, qty) => sum + qty, 0);
   const total = Object.entries(cart).reduce((sum, [id, qty]) => sum + products.find(p => p.id === id).price * qty, 0);
@@ -123,6 +159,23 @@ function setDrawer(open) {
 }
 
 document.addEventListener('click', event => {
+  const suggestion = event.target.closest('[data-suggest-product]');
+  if (suggestion) {
+    const product = products.find(item => item.id === suggestion.dataset.suggestProduct);
+    if (product) {
+      searchInput.value = product.name;
+      searchQuery = product.name;
+      activeCategory = 'All'; activeWishlist = false;
+      document.querySelectorAll('.filter-chip, .category-button').forEach(button => button.classList.toggle('active', button.dataset.category === 'All'));
+      renderProducts(); searchSuggestions.hidden = true; searchInput.setAttribute('aria-expanded', 'false');
+      document.querySelector('#products').scrollIntoView({ behavior: 'smooth' });
+    }
+    return;
+  }
+  if (!event.target.closest('.search-field')) {
+    searchSuggestions.hidden = true;
+    searchInput.setAttribute('aria-expanded', 'false');
+  }
   const wishlistButton = event.target.closest('[data-wishlist]');
   if (wishlistButton) {
     const id = wishlistButton.dataset.wishlist;
@@ -175,9 +228,14 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape') setD
 
 const searchRow = document.querySelector('#searchRow');
 searchRow.addEventListener('submit', event => { event.preventDefault(); document.querySelector('#products').scrollIntoView({ behavior: 'smooth' }); });
-document.querySelector('#searchInput').addEventListener('input', event => { searchQuery = event.target.value.trim(); renderProducts(); });
+searchInput.addEventListener('input', event => { searchQuery = event.target.value.trim(); activeWishlist = false; renderProducts(); renderSearchSuggestions(event.target.value); });
+searchInput.addEventListener('focus', () => renderSearchSuggestions(searchInput.value));
+searchInput.addEventListener('keydown', event => {
+  if (event.key === 'Escape') { searchSuggestions.hidden = true; searchInput.setAttribute('aria-expanded', 'false'); }
+  if (event.key === 'ArrowDown' && !searchSuggestions.hidden) { event.preventDefault(); searchSuggestions.querySelector('.search-suggestion')?.focus(); }
+});
 document.querySelector('#clearSearch').addEventListener('click', () => {
-  document.querySelector('#searchInput').value = ''; searchQuery = ''; renderProducts(); document.querySelector('#searchInput').focus();
+  searchInput.value = ''; searchQuery = ''; renderProducts(); searchSuggestions.hidden = true; searchInput.setAttribute('aria-expanded', 'false'); searchInput.focus();
 });
 document.querySelector('#viewAll').addEventListener('click', () => {
   activeCategory = 'All'; searchQuery = ''; activeWishlist = false;
@@ -207,6 +265,7 @@ mainNav.addEventListener('click', event => {
 });
 
 let currentSlide = 0;
+let promoTimer;
 function showPromoSlide(index) {
   const slides = [...document.querySelectorAll('[data-slide-panel]')];
   const dots = [...document.querySelectorAll('.slide-dot')];
@@ -217,10 +276,15 @@ function showPromoSlide(index) {
   });
   dots.forEach((dot, i) => dot.classList.toggle('active', i === currentSlide));
 }
-document.querySelector('#prevSlide').addEventListener('click', () => showPromoSlide(currentSlide - 1));
-document.querySelector('#nextSlide').addEventListener('click', () => showPromoSlide(currentSlide + 1));
-document.querySelectorAll('.slide-dot').forEach(dot => dot.addEventListener('click', () => showPromoSlide(Number(dot.dataset.slide))));
-setInterval(() => showPromoSlide(currentSlide + 1), 6500);
+function restartPromoRotation() {
+  clearInterval(promoTimer);
+  promoTimer = setInterval(() => showPromoSlide(currentSlide + 1), 5200);
+}
+document.querySelector('#prevSlide').addEventListener('click', () => { showPromoSlide(currentSlide - 1); restartPromoRotation(); });
+document.querySelector('#nextSlide').addEventListener('click', () => { showPromoSlide(currentSlide + 1); restartPromoRotation(); });
+document.querySelectorAll('.slide-dot').forEach(dot => dot.addEventListener('click', () => { showPromoSlide(Number(dot.dataset.slide)); restartPromoRotation(); }));
+restartPromoRotation();
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearInterval(promoTimer); else restartPromoRotation(); });
 
 document.querySelector('#newsletterForm').addEventListener('submit', async event => {
   event.preventDefault();
@@ -246,6 +310,7 @@ document.querySelector('#checkoutButton').addEventListener('click', openCheckout
 
 renderProducts();
 renderCart();
+loadLiveProducts();
 
 const checkoutOverlay = document.querySelector('#checkoutOverlay');
 const orderForm = document.querySelector('#orderForm');
