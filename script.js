@@ -1,0 +1,195 @@
+const products = [
+  {id:'glass-bottle',name:'Sunday Glass Bottle',category:'Accessories',price:449,oldPrice:599,badge:'A little favorite',badgeStyle:'favorite',rating:'4.9',reviews:128,image:'images/product1.jpg',alt:'Reusable colorful water bottle'},
+  {id:'clay-candle',name:'Soft Morning Candle',category:'Home',price:549,oldPrice:null,badge:'Slow Sunday energy',badgeStyle:'',rating:'4.8',reviews:94,image:'images/product2.jpg',alt:'Warmly glowing handmade candle'},
+  {id:'canvas-tote',name:'The Everyday Tote',category:'Accessories',price:699,oldPrice:null,badge:'Your new plus one',badgeStyle:'',rating:'4.9',reviews:167,image:'images/product3.jpg',alt:'Stylish everyday tote bag'},
+  {id:'ceramic-mug',name:'Little Ritual Mug',category:'Home',price:399,oldPrice:499,badge:'Morning made nicer',badgeStyle:'',rating:'4.7',reviews:82,image:'images/product4.jpg',alt:'Simple handcrafted ceramic mug'},
+  {id:'face-oil',name:'A Good Day Face Oil',category:'Wellness',price:799,oldPrice:null,badge:'A moment for you',badgeStyle:'favorite',rating:'4.9',reviews:113,image:'images/product5.jpg',alt:'Natural skincare bottle on a shelf'},
+  {id:'notebook',name:'Small Thoughts Notebook',category:'Accessories',price:299,oldPrice:null,badge:'For the big ideas',badgeStyle:'',rating:'4.8',reviews:76,image:'images/product6.jpg',alt:'Colorful notebooks for everyday notes'},
+  {id:'soap-set',name:'Nice Day Soap Duo',category:'Wellness',price:349,oldPrice:429,badge:'A tiny pick-me-up',badgeStyle:'',rating:'4.8',reviews:91,image:'images/product7.jpg',alt:'Handmade soap for a little self care'},
+  {id:'desk-planter',name:'Desktop Daydream Planter',category:'Home',price:499,oldPrice:null,badge:'Green looks good on you',badgeStyle:'favorite',rating:'4.9',reviews:103,image:'images/product8.jpg',alt:'Leafy green houseplant in a ceramic pot'}
+];
+
+const money = amount => `â‚¹${amount.toLocaleString('en-IN')}`;
+const grid = document.querySelector('#productGrid');
+const cartCount = document.querySelector('#cartCount');
+const drawerCount = document.querySelector('#drawerItemCount');
+const cartItemsEl = document.querySelector('#cartItems');
+const cartTotal = document.querySelector('#cartTotal');
+const cartEmpty = document.querySelector('#cartEmpty');
+const cartFooter = document.querySelector('#cartFooter');
+const cartDrawer = document.querySelector('#cartDrawer');
+const cartOverlay = document.querySelector('#cartOverlay');
+const toast = document.querySelector('#toast');
+let activeCategory = 'All';
+let searchQuery = '';
+let cart = readCart();
+let toastTimer;
+
+function readCart() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('minimart-cart') || '{}');
+    return Object.fromEntries(Object.entries(saved).filter(([id, qty]) => products.some(p => p.id === id) && Number.isInteger(qty) && qty > 0));
+  } catch { return {}; }
+}
+
+function saveCart() {
+  try { localStorage.setItem('minimart-cart', JSON.stringify(cart)); } catch { /* Shopping still works when browser storage is unavailable. */ }
+}
+
+function renderProducts() {
+  const matching = products.filter(product => {
+    const matchesCategory = activeCategory === 'All' || product.category === activeCategory;
+    const matchesSearch = `${product.name} ${product.category} ${product.badge}`.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesCategory && matchesSearch;
+  });
+  document.querySelector('#resultsLabel').textContent = searchQuery ? `${matching.length} little ${matching.length === 1 ? 'find' : 'finds'} to love.` : activeCategory === 'All' ? 'A few good things we think youâ€™ll love.' : `Good finds, picked from ${activeCategory.toLowerCase()}.`;
+  grid.innerHTML = matching.length ? matching.map(product => `
+    <article class="product-card">
+      <div class="product-image-wrap"><img class="product-image" src="${product.image}" alt="${product.alt}" loading="lazy"><span class="product-badge ${product.badgeStyle === 'favorite' ? 'badge-favorite' : ''}">${product.badge}</span><button class="quick-add" data-add="${product.id}" aria-label="Add ${product.name} to bag">+</button></div>
+      <div class="product-info"><div class="product-copy"><div class="product-category">${product.category}</div><h3 class="product-name">${product.name}</h3><div class="product-rating">â˜…â˜…â˜…â˜…â˜… <span>${product.rating} (${product.reviews})</span></div></div><div class="product-price">${money(product.price)}${product.oldPrice ? ` <span class="product-old-price">${money(product.oldPrice)}</span>` : ''}</div></div>
+    </article>`).join('') : `<div class="no-results"><span>âœ³</span><h3>No little finds just yet.</h3><p>Try a different search or take a peek at everything.</p><button class="primary-button" id="resetFilters">See everything <span>â†—</span></button></div>`;
+}
+
+function renderCart() {
+  const count = Object.values(cart).reduce((sum, qty) => sum + qty, 0);
+  const total = Object.entries(cart).reduce((sum, [id, qty]) => sum + products.find(p => p.id === id).price * qty, 0);
+  cartCount.textContent = count;
+  drawerCount.textContent = `(${count})`;
+  cartEmpty.hidden = count > 0;
+  cartFooter.hidden = count === 0;
+  cartItemsEl.innerHTML = Object.entries(cart).filter(([, qty]) => qty > 0).map(([id, qty]) => {
+    const product = products.find(p => p.id === id);
+    return `<article class="cart-item"><img src="${product.image}" alt="${product.alt}"><div class="cart-item-info"><div class="cart-item-category">${product.category}</div><div class="cart-item-name">${product.name}</div><div class="cart-item-price">${money(product.price)} each</div><div class="quantity-control"><button data-quantity="${id}" data-change="-1" aria-label="Remove one ${product.name}">âˆ’</button><span>${qty}</span><button data-quantity="${id}" data-change="1" aria-label="Add one ${product.name}">+</button></div></div><div class="cart-line-total">${money(product.price * qty)}<button class="remove-item" data-remove="${id}">Remove</button></div></article>`;
+  }).join('');
+  cartTotal.textContent = money(total);
+  const remaining = Math.max(0, 999 - total);
+  document.querySelector('#shippingNote').textContent = remaining ? `Just ${money(remaining)} more and delivery is on us âœ³` : 'Your delivery is on us. Nice choice âœ³';
+  document.querySelector('#checkoutButton').setAttribute('aria-label', `Checkout, total ${money(total)}`);
+}
+
+function showToast(message) {
+  toast.textContent = message;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2400);
+}
+
+function addToCart(id) {
+  const product = products.find(item => item.id === id);
+  if (!product) return;
+  cart[id] = (cart[id] || 0) + 1;
+  saveCart(); renderCart(); showToast(`${product.name} is in your bag â™¡`);
+}
+
+function setDrawer(open) {
+  cartDrawer.classList.toggle('open', open);
+  cartOverlay.classList.toggle('open', open);
+  cartDrawer.setAttribute('aria-hidden', String(!open));
+  cartOverlay.setAttribute('aria-hidden', String(!open));
+  document.body.classList.toggle('no-scroll', open);
+  if (open) document.querySelector('#closeCart').focus();
+}
+
+document.addEventListener('click', event => {
+  const addButton = event.target.closest('[data-add]');
+  if (addButton) addToCart(addButton.dataset.add);
+  const quantityButton = event.target.closest('[data-quantity]');
+  if (quantityButton) {
+    const id = quantityButton.dataset.quantity;
+    cart[id] = (cart[id] || 0) + Number(quantityButton.dataset.change);
+    if (cart[id] <= 0) delete cart[id];
+    saveCart(); renderCart();
+  }
+  const removeButton = event.target.closest('[data-remove]');
+  if (removeButton) { delete cart[removeButton.dataset.remove]; saveCart(); renderCart(); }
+  const filter = event.target.closest('[data-category]');
+  if (filter) {
+    activeCategory = filter.dataset.category;
+    document.querySelectorAll('.filter-chip').forEach(button => button.classList.toggle('active', button === filter));
+    renderProducts();
+  }
+  if (event.target.closest('#resetFilters')) {
+    activeCategory = 'All'; searchQuery = '';
+    document.querySelectorAll('.filter-chip').forEach(button => button.classList.toggle('active', button.dataset.category === 'All'));
+    document.querySelector('#searchInput').value = '';
+    renderProducts();
+  }
+});
+
+document.querySelector('#openCart').addEventListener('click', () => setDrawer(true));
+document.querySelector('#closeCart').addEventListener('click', () => setDrawer(false));
+cartOverlay.addEventListener('click', () => setDrawer(false));
+document.querySelector('#continueShopping').addEventListener('click', () => setDrawer(false));
+document.addEventListener('keydown', event => { if (event.key === 'Escape') setDrawer(false); });
+
+const searchRow = document.querySelector('#searchRow');
+document.querySelector('#searchToggle').addEventListener('click', () => {
+  searchRow.hidden = !searchRow.hidden;
+  if (!searchRow.hidden) document.querySelector('#searchInput').focus();
+});
+document.querySelector('#searchInput').addEventListener('input', event => { searchQuery = event.target.value.trim(); renderProducts(); });
+document.querySelector('#clearSearch').addEventListener('click', () => {
+  document.querySelector('#searchInput').value = ''; searchQuery = ''; renderProducts(); document.querySelector('#searchInput').focus();
+});
+document.querySelector('#viewAll').addEventListener('click', () => {
+  activeCategory = 'All'; searchQuery = '';
+  document.querySelector('#searchInput').value = '';
+  document.querySelectorAll('.filter-chip').forEach(button => button.classList.toggle('active', button.dataset.category === 'All'));
+  renderProducts();
+});
+
+const mobileMenu = document.querySelector('#mobileMenu');
+const mainNav = document.querySelector('#mainNav');
+mobileMenu.addEventListener('click', () => {
+  const open = mainNav.classList.toggle('mobile-open');
+  mobileMenu.setAttribute('aria-expanded', String(open));
+  mobileMenu.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+});
+mainNav.addEventListener('click', event => {
+  if (event.target.closest('a')) { mainNav.classList.remove('mobile-open'); mobileMenu.setAttribute('aria-expanded', 'false'); }
+});
+
+document.querySelector('#newsletterForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const email = document.querySelector('#emailInput');
+  if (!email.reportValidity()) return;
+  const message = document.querySelector('#newsletterMessage');
+  message.textContent = 'Saving your signup...';
+  try {
+    const response = await fetch('/api/newsletter', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email.value })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Could not save your signup.');
+    message.textContent = 'You are on the list. Good things coming your way!';
+    email.value = '';
+  } catch (error) {
+    message.textContent = error.message || 'Could not connect. Please try again.';
+  }
+});
+
+document.querySelector('#checkoutButton').addEventListener('click', async event => {
+  const button = event.currentTarget;
+  if (!Object.keys(cart).length) return;
+  button.disabled = true;
+  try {
+    const response = await fetch('/api/orders', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: Object.entries(cart).map(([id, quantity]) => ({ id, quantity })) })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Could not save your order.');
+    cart = {};
+    saveCart(); renderCart();
+    setDrawer(false);
+    showToast(`Order ${result.order.id} received. Total ${money(result.order.total)}.`);
+  } catch (error) {
+    showToast(error.message || 'Could not connect. Please try again.');
+  } finally {
+    button.disabled = false;
+  }
+});
+
+renderProducts();
+renderCart();
