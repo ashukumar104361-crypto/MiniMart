@@ -189,6 +189,53 @@ const checkoutOverlay = document.querySelector('#checkoutOverlay');
 const orderForm = document.querySelector('#orderForm');
 const orderMessage = document.querySelector('#orderMessage');
 let currentUser = null;
+const myOrdersOverlay = document.querySelector('#myOrdersOverlay');
+const myOrdersList = document.querySelector('#myOrdersList');
+const ordersMessage = document.querySelector('#ordersMessage');
+let userOrders = [];
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+}
+
+function renderMyOrders() {
+  if (!userOrders.length) {
+    myOrdersList.innerHTML = '<div class="orders-empty">No orders yet. Find a little something you love, and it will show up here.</div>';
+    return;
+  }
+  myOrdersList.innerHTML = userOrders.map(order => {
+    const status = escapeHtml(order.status || 'received');
+    const date = new Date(order.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+    const items = order.items.map(item => '<div>' + escapeHtml(item.name) + ' x ' + Number(item.quantity) + ' <span>— ' + money(Number(item.unitPrice) * Number(item.quantity)) + '</span></div>').join('');
+    const address = order.customer ? [order.customer.address, order.customer.city, order.customer.postalCode].filter(Boolean).map(escapeHtml).join(', ') : '';
+    const actions = '<button data-order-reorder="' + escapeHtml(order.id) + '">Order again</button>' + (order.status === 'received' ? '<button data-order-cancel="' + escapeHtml(order.id) + '">Cancel order</button>' : '');
+    return '<article class="order-card"><div class="order-card-top"><div><div class="order-card-id">Order ' + escapeHtml(order.id) + '</div><div class="order-card-date">' + escapeHtml(date) + '</div></div><span class="order-status status-' + status + '">' + status + '</span></div><div class="order-lines">' + items + '</div><div class="order-card-meta"><span>Cash on delivery</span><span class="order-card-total">' + money(Number(order.total)) + '</span></div><div class="order-delivery">Delivery to: ' + address + '</div><div class="order-card-actions">' + actions + '</div></article>';
+  }).join('');
+}
+
+async function openMyOrders() {
+  const token = localStorage.getItem(authStorageKey);
+  if (!token) { openAuth('login'); return; }
+  myOrdersOverlay.hidden = false;
+  document.body.classList.add('no-scroll');
+  ordersMessage.textContent = 'Finding your orders...';
+  myOrdersList.innerHTML = '';
+  try {
+    const response = await fetch(API_BASE_URL + '/api/orders/mine', { headers: { Authorization: 'Bearer ' + token } });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Could not load your orders.');
+    userOrders = result.orders;
+    renderMyOrders();
+    ordersMessage.textContent = '';
+  } catch (error) {
+    ordersMessage.textContent = error.message || 'Could not connect. Please try again.';
+  }
+}
+
+function closeMyOrders() {
+  myOrdersOverlay.hidden = true;
+  document.body.classList.remove('no-scroll');
+}
 
 function renderCheckoutSummary() {
   const entries = Object.entries(cart).filter(([, quantity]) => quantity > 0);
@@ -201,6 +248,12 @@ function renderCheckoutSummary() {
 
 function openCheckout() {
   if (!Object.keys(cart).length) return;
+  if (!currentUser) {
+    setDrawer(false);
+    openAuth('login');
+    showToast('Log in or create an account to place and track your order.');
+    return;
+  }
   renderCheckoutSummary();
   if (currentUser) {
     if (!document.querySelector('#orderName').value) document.querySelector('#orderName').value = currentUser.name;
@@ -238,7 +291,7 @@ orderForm.addEventListener('submit', async event => {
       postalCode: document.querySelector('#orderPostal').value.trim()
     };
     const response = await fetch(API_BASE_URL + '/api/orders', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + localStorage.getItem(authStorageKey) },
       body: JSON.stringify({ customer, items: Object.entries(cart).map(([id, quantity]) => ({ id, quantity })) })
     });
     const result = await response.json();
@@ -333,6 +386,45 @@ document.querySelector('#logoutButton').addEventListener('click', () => {
   localStorage.removeItem(authStorageKey);
   updateAccountControls(null);
   showToast('You have logged out. See you again soon!');
+});
+
+document.querySelector('#myOrdersButton').addEventListener('click', openMyOrders);
+document.querySelector('#myOrdersClose').addEventListener('click', closeMyOrders);
+document.querySelector('#myOrdersDone').addEventListener('click', closeMyOrders);
+myOrdersOverlay.addEventListener('click', event => { if (event.target === myOrdersOverlay) closeMyOrders(); });
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && !myOrdersOverlay.hidden) closeMyOrders(); });
+
+myOrdersList.addEventListener('click', async event => {
+  const reorderButton = event.target.closest('[data-order-reorder]');
+  if (reorderButton) {
+    const order = userOrders.find(entry => entry.id === reorderButton.dataset.orderReorder);
+    if (!order) return;
+    for (const item of order.items) {
+      if (products.some(product => product.id === item.id)) cart[item.id] = (cart[item.id] || 0) + item.quantity;
+    }
+    saveCart(); renderCart(); closeMyOrders(); setDrawer(true);
+    showToast('Those good finds are back in your bag.');
+    return;
+  }
+  const cancelButton = event.target.closest('[data-order-cancel]');
+  if (!cancelButton) return;
+  const orderId = cancelButton.dataset.orderCancel;
+  if (!window.confirm('Cancel order ' + orderId + '?')) return;
+  cancelButton.disabled = true;
+  ordersMessage.textContent = 'Cancelling your order...';
+  try {
+    const response = await fetch(API_BASE_URL + '/api/orders/' + encodeURIComponent(orderId) + '/cancel', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + localStorage.getItem(authStorageKey) }
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Could not cancel this order.');
+    userOrders = userOrders.map(order => order.id === orderId ? result.order : order);
+    renderMyOrders();
+    ordersMessage.textContent = 'Order cancelled.';
+  } catch (error) {
+    ordersMessage.textContent = error.message || 'Could not connect. Please try again.';
+    cancelButton.disabled = false;
+  }
 });
 
 async function restoreAccountSession() {

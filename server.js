@@ -175,6 +175,28 @@ async function handleApi(request, response, pathname) {
     sendJson(response, 200, { products }, corsHeaders);
     return;
   }
+  if (request.method === 'GET' && pathname === '/api/orders/mine') {
+    const store = readStore();
+    const user = getSessionUser(request, store);
+    if (!user) { sendJson(response, 401, { error: 'Log in to see your orders.' }, corsHeaders); return; }
+    const orders = store.orders.filter(order => order.userId === user.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    sendJson(response, 200, { orders }, corsHeaders);
+    return;
+  }
+  const cancelOrderMatch = pathname.match(/^\/api\/orders\/([A-Za-z0-9-]+)\/cancel$/);
+  if (request.method === 'POST' && cancelOrderMatch) {
+    const store = readStore();
+    const user = getSessionUser(request, store);
+    if (!user) { sendJson(response, 401, { error: 'Log in to manage your orders.' }, corsHeaders); return; }
+    const order = store.orders.find(entry => entry.id === cancelOrderMatch[1] && entry.userId === user.id);
+    if (!order) { sendJson(response, 404, { error: 'Order not found.' }, corsHeaders); return; }
+    if (order.status !== 'received') { sendJson(response, 409, { error: 'This order can no longer be cancelled.' }, corsHeaders); return; }
+    order.status = 'cancelled';
+    order.cancelledAt = new Date().toISOString();
+    writeStore(store);
+    sendJson(response, 200, { message: 'Order cancelled.', order }, corsHeaders);
+    return;
+  }
   if (pathname.startsWith('/api/auth/')) {
     if (!jwtSecret) {
       sendJson(response, 503, { error: 'Account sign-in is not configured yet. The shop owner must set a secure JWT_SECRET on the backend.' }, corsHeaders);
@@ -223,6 +245,9 @@ async function handleApi(request, response, pathname) {
   }
   if (request.method === 'POST' && pathname === '/api/orders') {
     try {
+      const store = readStore();
+      const account = getSessionUser(request, store);
+      if (!account) { sendJson(response, 401, { error: 'Log in to place and track your order.' }, corsHeaders); return; }
       const body = await readJsonBody(request);
       const customer = body.customer && typeof body.customer === 'object' ? body.customer : {};
       const name = typeof customer.name === 'string' ? customer.name.trim().slice(0, 60) : '';
@@ -233,6 +258,10 @@ async function handleApi(request, response, pathname) {
       const postalCode = typeof customer.postalCode === 'string' ? customer.postalCode.trim() : '';
       if (!name || !isValidEmail(email) || !/^\+?[0-9\s()-]{10,18}$/.test(phone) || address.length < 5 || !city || !/^[a-zA-Z0-9\s-]{4,10}$/.test(postalCode)) {
         sendJson(response, 400, { error: 'Enter a valid name, email, phone, delivery address, city, and postal code.' }, corsHeaders);
+        return;
+      }
+      if (email !== account.email) {
+        sendJson(response, 400, { error: 'Use the email address on your signed-in account.' }, corsHeaders);
         return;
       }
       if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > products.length) {
@@ -251,6 +280,7 @@ async function handleApi(request, response, pathname) {
       const total = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
       const order = {
         id: `MM-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        userId: account.id,
         items,
         customer: { name, email, phone, address, city, postalCode },
         total,
@@ -259,7 +289,6 @@ async function handleApi(request, response, pathname) {
         status: 'received',
         createdAt: new Date().toISOString()
       };
-      const store = readStore();
       store.orders.push(order);
       writeStore(store);
       sendJson(response, 201, { message: 'Your order was received.', order }, corsHeaders);
