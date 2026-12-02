@@ -10,6 +10,8 @@ const products = [
 ];
 
 const money = amount => `â‚¹${amount.toLocaleString('en-IN')}`;
+const API_BASE_URL = window.MINIMART_API_BASE_URL || '';
+const authStorageKey = 'minimart-session';
 const grid = document.querySelector('#productGrid');
 const cartCount = document.querySelector('#cartCount');
 const drawerCount = document.querySelector('#drawerItemCount');
@@ -156,7 +158,7 @@ document.querySelector('#newsletterForm').addEventListener('submit', async event
   const message = document.querySelector('#newsletterMessage');
   message.textContent = 'Saving your signup...';
   try {
-    const response = await fetch('/api/newsletter', {
+    const response = await fetch(`${API_BASE_URL}/api/newsletter`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: email.value })
     });
@@ -174,7 +176,7 @@ document.querySelector('#checkoutButton').addEventListener('click', async event 
   if (!Object.keys(cart).length) return;
   button.disabled = true;
   try {
-    const response = await fetch('/api/orders', {
+    const response = await fetch(`${API_BASE_URL}/api/orders`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ items: Object.entries(cart).map(([id, quantity]) => ({ id, quantity })) })
     });
@@ -193,3 +195,98 @@ document.querySelector('#checkoutButton').addEventListener('click', async event 
 
 renderProducts();
 renderCart();
+
+const authOverlay = document.querySelector('#authOverlay');
+const authForm = document.querySelector('#authForm');
+const authMessage = document.querySelector('#authMessage');
+const authNameInput = document.querySelector('#authName');
+const authNameLabel = document.querySelector('#nameLabel');
+const authPassword = document.querySelector('#authPassword');
+let authMode = 'login';
+
+function updateAccountControls(user) {
+  const signedIn = Boolean(user);
+  document.querySelector('#accountActions').hidden = signedIn;
+  document.querySelector('#signedInActions').hidden = !signedIn;
+  if (signedIn) document.querySelector('#accountName').textContent = user.name.split(' ')[0];
+}
+
+function setAuthMode(mode) {
+  authMode = mode;
+  const signup = mode === 'signup';
+  document.querySelector('#authTitle').textContent = signup ? 'Come on in, good things await.' : 'A little good starts here.';
+  document.querySelector('#authIntro').textContent = signup ? 'Create an account for your MiniMart finds.' : 'Log in to pick up where you left off.';
+  document.querySelector('#authSubmit').innerHTML = signup ? 'Create my account <span>↗</span>' : 'Log in <span>↗</span>';
+  authNameInput.hidden = !signup;
+  authNameLabel.hidden = !signup;
+  authNameInput.required = signup;
+  authPassword.autocomplete = signup ? 'new-password' : 'current-password';
+  authPassword.placeholder = signup ? 'Choose at least 8 characters' : 'Your password';
+  document.querySelectorAll('.auth-tab').forEach(tab => tab.classList.toggle('active', tab.dataset.authMode === mode));
+  authMessage.textContent = '';
+}
+
+function openAuth(mode) {
+  setAuthMode(mode);
+  authOverlay.hidden = false;
+  document.body.classList.add('no-scroll');
+  setTimeout(() => (mode === 'signup' ? authNameInput : document.querySelector('#authEmail')).focus(), 0);
+}
+
+function closeAuth() {
+  authOverlay.hidden = true;
+  document.body.classList.remove('no-scroll');
+  authForm.reset();
+}
+
+document.querySelector('#loginOpen').addEventListener('click', () => openAuth('login'));
+document.querySelector('#signupOpen').addEventListener('click', () => openAuth('signup'));
+document.querySelector('#authClose').addEventListener('click', closeAuth);
+authOverlay.addEventListener('click', event => { if (event.target === authOverlay) closeAuth(); });
+document.querySelectorAll('.auth-tab').forEach(tab => tab.addEventListener('click', () => setAuthMode(tab.dataset.authMode)));
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && !authOverlay.hidden) closeAuth(); });
+
+authForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const submitButton = document.querySelector('#authSubmit');
+  submitButton.disabled = true;
+  authMessage.textContent = authMode === 'signup' ? 'Creating your account...' : 'Logging you in...';
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/auth/${authMode}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: authNameInput.value.trim(), email: document.querySelector('#authEmail').value, password: authPassword.value })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Could not sign in. Please try again.');
+    localStorage.setItem(authStorageKey, result.token);
+    updateAccountControls(result.user);
+    closeAuth();
+    showToast(`Welcome${authMode === 'signup' ? ' to MiniMart' : ' back'}, ${result.user.name.split(' ')[0]}!`);
+  } catch (error) {
+    authMessage.textContent = error.message || 'Could not connect to the account service.';
+  } finally {
+    submitButton.disabled = false;
+  }
+});
+
+document.querySelector('#logoutButton').addEventListener('click', () => {
+  localStorage.removeItem(authStorageKey);
+  updateAccountControls(null);
+  showToast('You have logged out. See you again soon!');
+});
+
+async function restoreAccountSession() {
+  const token = localStorage.getItem(authStorageKey);
+  if (!token) return;
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!response.ok) throw new Error('Session expired');
+    const result = await response.json();
+    updateAccountControls(result.user);
+  } catch {
+    localStorage.removeItem(authStorageKey);
+    updateAccountControls(null);
+  }
+}
+
+restoreAccountSession();

@@ -1,6 +1,6 @@
 # MiniMart
 
-A responsive sample storefront built with plain HTML, CSS, and JavaScript. It has eight sample products, search, category filters, and a shopping bag saved in your browser. Product illustrations live locally in `images/`, so they do not need an image download or external image service. No package installation is required.
+A responsive sample storefront built with plain HTML, CSS, and JavaScript. It has eight sample products, search, category filters, a shopping bag, and working sign-up/login. Product illustrations live locally in `images/`, so they do not need an image download or external image service. The API hashes account passwords and signs short-lived sessions.
 
 ## Run locally
 
@@ -14,7 +14,7 @@ For Windows PowerShell, you can create the environment file with `Copy-Item .env
 
 ## Deploy on Render
 
-Create a **Web Service** for this repository, leave Root Directory blank, set Build Command to `npm install`, and set Start Command to `npm start`. Render provides `PORT` automatically. No database is required for the demo; order and newsletter data is written to local JSON storage, which is temporary on Render unless a persistent disk is configured.
+Create a **Web Service** for this repository, leave Root Directory blank, set Build Command to `npm install`, and set Start Command to `npm start`. Render provides `PORT` automatically. For sign-in from Vercel, set `CLIENT_URL` to `https://minimart-pi.vercel.app` and set `JWT_SECRET` to a private random value in Render's Environment settings. Never publish the real secret in GitHub. No database is required for the demo; accounts, orders, and newsletter signups are written to local JSON storage, which is temporary on Render unless a persistent disk is configured. Use a persistent database before relying on accounts or order history.
 
 ## Notes
 

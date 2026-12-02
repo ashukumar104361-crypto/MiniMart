@@ -1,6 +1,7 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 
 // Node 24 supports loading .env directly. On older Node versions, start with
 // the PORT environment variable or use the documented default port instead.
@@ -12,6 +13,8 @@ try {
 
 const root = __dirname;
 const port = Number(process.env.PORT) || 4000;
+const dataDirectory = path.join(root, 'data');
+const dataFile = path.join(dataDirectory, 'store.json');
 const contentTypes = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -26,9 +29,27 @@ const contentTypes = {
 
 // Allow local Vite development origins; the standalone storefront itself uses
 // same-origin requests and does not need CORS.
-const allowedClientUrl = process.env.CLIENT_URL;
-const dataDirectory = path.join(root, 'data');
-const dataFile = path.join(dataDirectory, 'store.json');
+const allowedClientUrls = [...new Set([
+  ...(process.env.CLIENT_URL || '').split(',').map(origin => origin.trim()).filter(Boolean),
+  'http://localhost:5173',
+  'https://minimart-pi.vercel.app'
+])];
+function loadJwtSecret() {
+  if (process.env.JWT_SECRET && process.env.JWT_SECRET !== 'your-secret-key-here') return process.env.JWT_SECRET;
+  fs.mkdirSync(dataDirectory, { recursive: true });
+  const secretFile = path.join(dataDirectory, 'session-secret');
+  try {
+    const savedSecret = fs.readFileSync(secretFile, 'utf8').trim();
+    if (savedSecret.length >= 32) return savedSecret;
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  const generatedSecret = crypto.randomBytes(48).toString('base64url');
+  fs.writeFileSync(secretFile, generatedSecret, { encoding: 'utf8', mode: 0o600 });
+  return generatedSecret;
+}
+const jwtSecret = loadJwtSecret();
+const authAttempts = new Map();
 const products = [
   { id: 'glass-bottle', name: 'Sunday Glass Bottle', category: 'Accessories', price: 449 },
   { id: 'clay-candle', name: 'Soft Morning Candle', category: 'Home', price: 549 },
@@ -43,10 +64,14 @@ const products = [
 function readStore() {
   fs.mkdirSync(dataDirectory, { recursive: true });
   try {
-    return JSON.parse(fs.readFileSync(dataFile, 'utf8'));
+    const store = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
+    store.orders ||= [];
+    store.subscribers ||= [];
+    store.users ||= [];
+    return store;
   } catch (error) {
     if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error;
-    return { orders: [], subscribers: [] };
+    return { orders: [], subscribers: [], users: [] };
   }
 }
 
@@ -82,9 +107,59 @@ function readJsonBody(request) {
   });
 }
 
+function isValidEmail(email) {
+  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function createSessionToken(user) {
+  const now = Math.floor(Date.now() / 1000);
+  const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const header = encode({ alg: 'HS256', typ: 'JWT' });
+  const payload = encode({ sub: user.id, iat: now, exp: now + 60 * 60 * 24 * 7 });
+  const signature = crypto.createHmac('sha256', jwtSecret).update(`${header}.${payload}`).digest('base64url');
+  return `${header}.${payload}.${signature}`;
+}
+
+function getSessionUser(request, store) {
+  if (!jwtSecret) return null;
+  const authorization = request.headers.authorization || '';
+  const match = authorization.match(/^Bearer ([\w.-]+)$/);
+  if (!match) return null;
+  const [header, payload, signature] = match[1].split('.');
+  if (!header || !payload || !signature) return null;
+  const expected = crypto.createHmac('sha256', jwtSecret).update(`${header}.${payload}`).digest();
+  let actual;
+  try { actual = Buffer.from(signature, 'base64url'); } catch { return null; }
+  if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) return null;
+  try {
+    const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!claims.sub || !Number.isInteger(claims.exp) || claims.exp <= Date.now() / 1000) return null;
+    const user = store.users.find(entry => entry.id === claims.sub);
+    return user ? { id: user.id, name: user.name, email: user.email } : null;
+  } catch { return null; }
+}
+
+function checkAuthRateLimit(request) {
+  const address = request.socket.remoteAddress || 'unknown';
+  const now = Date.now();
+  const windowMs = 15 * 60 * 1000;
+  const current = authAttempts.get(address);
+  if (!current || now - current.startedAt > windowMs) {
+    authAttempts.set(address, { startedAt: now, count: 1 });
+    return true;
+  }
+  current.count += 1;
+  return current.count <= 15;
+}
+
+function publicUser(user) {
+  return { id: user.id, name: user.name, email: user.email };
+}
+
 async function handleApi(request, response, pathname) {
-  const corsHeaders = allowedClientUrl ? {
-    'Access-Control-Allow-Origin': allowedClientUrl,
+  const origin = request.headers.origin;
+  const corsHeaders = origin && allowedClientUrls.includes(origin) ? {
+    'Access-Control-Allow-Origin': origin,
     Vary: 'Origin'
   } : {};
   if (request.method === 'OPTIONS') {
@@ -99,6 +174,52 @@ async function handleApi(request, response, pathname) {
   if (request.method === 'GET' && pathname === '/api/products') {
     sendJson(response, 200, { products }, corsHeaders);
     return;
+  }
+  if (pathname.startsWith('/api/auth/')) {
+    if (!jwtSecret) {
+      sendJson(response, 503, { error: 'Account sign-in is not configured yet. The shop owner must set a secure JWT_SECRET on the backend.' }, corsHeaders);
+      return;
+    }
+    if (request.method === 'GET' && pathname === '/api/auth/me') {
+      const user = getSessionUser(request, readStore());
+      if (!user) { sendJson(response, 401, { error: 'Please log in again.' }, corsHeaders); return; }
+      sendJson(response, 200, { user }, corsHeaders);
+      return;
+    }
+    if (request.method === 'POST' && ['/api/auth/signup', '/api/auth/login'].includes(pathname)) {
+      if (!checkAuthRateLimit(request)) { sendJson(response, 429, { error: 'Too many attempts. Please wait a little and try again.' }, corsHeaders); return; }
+      try {
+        const body = await readJsonBody(request);
+        const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+        const password = typeof body.password === 'string' ? body.password : '';
+        if (!isValidEmail(email)) { sendJson(response, 400, { error: 'Enter a valid email address.' }, corsHeaders); return; }
+        if (password.length < 8 || password.length > 128) { sendJson(response, 400, { error: 'Password must be between 8 and 128 characters.' }, corsHeaders); return; }
+        const store = readStore();
+        let user = store.users.find(entry => entry.email === email);
+        if (pathname === '/api/auth/signup') {
+          if (user) { sendJson(response, 409, { error: 'An account with this email already exists. Try logging in.' }, corsHeaders); return; }
+          const name = typeof body.name === 'string' ? body.name.trim().slice(0, 60) : '';
+          if (!name) { sendJson(response, 400, { error: 'Enter your name to create an account.' }, corsHeaders); return; }
+          const salt = crypto.randomBytes(16);
+          const passwordHash = crypto.scryptSync(password, salt, 64).toString('hex');
+          user = { id: crypto.randomUUID(), name, email, salt: salt.toString('hex'), passwordHash, createdAt: new Date().toISOString() };
+          store.users.push(user);
+          writeStore(store);
+        } else {
+          const salt = user ? Buffer.from(user.salt, 'hex') : Buffer.alloc(16);
+          const storedHash = user ? Buffer.from(user.passwordHash, 'hex') : Buffer.alloc(64);
+          const suppliedHash = crypto.scryptSync(password, salt, 64);
+          if (!user || storedHash.length !== suppliedHash.length || !crypto.timingSafeEqual(storedHash, suppliedHash)) {
+            sendJson(response, 401, { error: 'Email or password is incorrect.' }, corsHeaders);
+            return;
+          }
+        }
+        sendJson(response, 200, { user: publicUser(user), token: createSessionToken(user) }, corsHeaders);
+      } catch (error) {
+        sendJson(response, error.status || 400, { error: error.message || 'Could not complete account request.' }, corsHeaders);
+      }
+      return;
+    }
   }
   if (request.method === 'POST' && pathname === '/api/orders') {
     try {
